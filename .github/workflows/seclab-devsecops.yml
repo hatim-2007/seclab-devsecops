@@ -1,0 +1,55 @@
+name: SecLab-DevSecOps CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-demo-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install package with dev and semgrep extras
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,semgrep]"
+
+      - name: Run pytest test suite
+        run: pytest
+
+      - name: Run SecLab-DevSecOps self-scan on source code
+        run: |
+          seclab-devsecops scan src/ \
+            --output-dir seclab-reports/self-scan \
+            --fail-on HIGH \
+            --json
+
+      - name: Run demonstration scan on vulnerable_sample_app
+        run: |
+          seclab-devsecops scan examples/vulnerable_sample_app \
+            --output-dir seclab-reports/sample-demo \
+            --fail-on NONE \
+            --json
+
+      - name: Publish Markdown summary to GitHub Step Summary
+        run: cat seclab-reports/sample-demo/seclab-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload HTML and Markdown reports as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: seclab-devsecops-reports
+          path: seclab-reports/
+          retention-days: 14

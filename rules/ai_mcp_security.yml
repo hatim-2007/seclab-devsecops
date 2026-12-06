@@ -1,0 +1,118 @@
+rules:
+  - id: seclab.fastapi.missing-auth-sensitive-route
+    languages: [python]
+    severity: ERROR
+    message: >
+      FastAPI sensitive endpoint (admin/config/delete/mcp) does not declare an
+      authentication dependency via Depends(...). Enforce explicit authN/authZ
+      dependencies to prevent unauthorized access.
+    patterns:
+      - pattern-either:
+          - pattern: |
+              @$APP.post("/admin/...")
+              async def $FUNC(...):
+                ...
+          - pattern: |
+              @$APP.delete("...")
+              async def $FUNC(...):
+                ...
+          - pattern: |
+              @$APP.post("/mcp/...")
+              async def $FUNC(...):
+                ...
+      - pattern-not-inside: |
+          @$APP.$METHOD(..., dependencies=[...])
+          ...
+      - pattern-not: |
+          @$APP.$METHOD(...)
+          async def $FUNC(..., $USER=Depends(...), ...):
+            ...
+    metadata:
+      title: "FastAPI Sensitive Route Missing Authentication Dependency"
+      category: auth_bypass
+      technology: [fastapi, mcp]
+      owasp: "A01:2021 - Broken Access Control"
+      nca_ecc: "ECC 2-2-3"
+      seclab_fallback_regex: '@\w+\.(?:post|delete|put)\(\s*["'']/(?:admin|mcp|internal)[^"'']*["'']\s*\)\s*\n\s*(?:async\s+)?def\s+\w+\((?![^)]*Depends\()[^)]*\):'
+
+  - id: seclab.mcp.unrestricted-tool-subprocess
+    languages: [python]
+    severity: ERROR
+    message: >
+      MCP tool handler invokes subprocess or os.system directly. Restrict agentic
+      tools to allowlisted actions, validate parameters strictly, and avoid shell
+      execution inside @mcp.tool handlers.
+    patterns:
+      - pattern-inside: |
+          @$MCP.tool(...)
+          def $TOOL(...):
+            ...
+      - pattern-either:
+          - pattern: subprocess.run(..., shell=True, ...)
+          - pattern: subprocess.Popen(..., shell=True, ...)
+          - pattern: os.system(...)
+    metadata:
+      title: "MCP Tool Invokes Unsafe Shell Execution"
+      category: deserialization_rce
+      technology: [mcp, agentic-ai]
+      owasp: "LLM06:2025 - Excessive Agency"
+      nca_ecc: "ECC 2-4-3"
+      seclab_fallback_regex: '@\w+\.tool\b[\s\S]{0,220}?(?:subprocess\.(?:run|Popen)\([^)]*shell\s*=\s*True|os\.system\()'
+
+  - id: seclab.ai.ssrf-unvalidated-url-fetch
+    languages: [python]
+    severity: ERROR
+    message: >
+      Outbound HTTP request in a FastAPI/MCP/RAG handler fetches a caller-supplied
+      URL without allowlist or IP-range validation (SSRF risk). Validate scheme,
+      hostname, and resolved IP addresses before fetching remote content.
+    pattern-either:
+      - pattern: requests.get($URL, ...)
+      - pattern: requests.post($URL, ...)
+      - pattern: httpx.get($URL, ...)
+      - pattern: await $CLIENT.get($URL, ...)
+    pattern-not: requests.get("...", ...)
+    pattern-not: httpx.get("...", ...)
+    metadata:
+      title: "Potential SSRF via Unvalidated Outbound URL Fetch"
+      category: ssrf
+      technology: [fastapi, mcp, rag]
+      owasp: "A10:2021 - Server-Side Request Forgery"
+      nca_ecc: "ECC 2-4-3"
+      seclab_fallback_regex: '(?:requests|httpx|client)\.(?:get|post)\(\s*(?!["'']https?://)[a-zA-Z_]\w*'
+
+  - id: seclab.rag.path-traversal-document-loader
+    languages: [python]
+    severity: ERROR
+    message: >
+      Document loader constructs a file path from dynamic input without
+      canonicalization and base-directory containment checks (Path Traversal).
+      Use Path.resolve() and verify Path.is_relative_to(BASE_DIR).
+    pattern-either:
+      - pattern: open(os.path.join($BASE, $USER_PATH), ...)
+      - pattern: open(f"{$BASE}/{$USER_PATH}", ...)
+      - pattern: Path($BASE) / $USER_PATH
+    metadata:
+      title: "RAG / API Document Loader Path Traversal Risk"
+      category: path_traversal
+      technology: [fastapi, rag, mcp]
+      owasp: "A01:2021 - Broken Access Control"
+      nca_ecc: "ECC 2-4-3"
+      seclab_fallback_regex: '(?:open\(\s*os\.path\.join\([^)]+\)|open\(\s*f["''][^"'']*\{[^}]+\}[^"'']*["'']\s*)'
+
+  - id: seclab.rag.unsafe-llm-output-eval
+    languages: [python]
+    severity: ERROR
+    message: >
+      Dynamic code evaluation (eval/exec) detected in application code. Never pass
+      LLM responses, RAG retrieved chunks, or user input to eval() or exec().
+    pattern-either:
+      - pattern: eval($X)
+      - pattern: exec($X)
+    metadata:
+      title: "Unsafe Dynamic Code Evaluation (eval/exec)"
+      category: rag_prompt_injection
+      technology: [rag, llm, python]
+      owasp: "LLM05:2025 - Improper Output Handling"
+      nca_ecc: "ECC 2-4-3"
+      seclab_fallback_regex: '(?<![.\w])(?:eval|exec)\(\s*[a-zA-Z_]\w*'
