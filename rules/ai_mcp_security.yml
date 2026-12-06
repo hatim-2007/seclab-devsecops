@@ -90,7 +90,8 @@ rules:
     pattern-either:
       - pattern: open(os.path.join($BASE, $USER_PATH), ...)
       - pattern: open(f"{$BASE}/{$USER_PATH}", ...)
-      - pattern: Path($BASE) / $USER_PATH
+      - pattern: (Path($BASE) / $USER_PATH).read_text(...)
+      - pattern: (Path($BASE) / $USER_PATH).read_bytes(...)
     metadata:
       title: "RAG / API Document Loader Path Traversal Risk"
       category: path_traversal
