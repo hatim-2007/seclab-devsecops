@@ -13,16 +13,13 @@ rules:
               async def $FUNC(...):
                 ...
           - pattern: |
-              @$APP.delete("...")
-              async def $FUNC(...):
-                ...
-          - pattern: |
               @$APP.post("/mcp/...")
               async def $FUNC(...):
                 ...
-      - pattern-not-inside: |
-          @$APP.$METHOD(..., dependencies=[...])
-          ...
+          - pattern: |
+              @$APP.delete("...")
+              async def $FUNC(...):
+                ...
       - pattern-not: |
           @$APP.$METHOD(...)
           async def $FUNC(..., $USER=Depends(...), ...):
@@ -66,13 +63,15 @@ rules:
       Outbound HTTP request in a FastAPI/MCP/RAG handler fetches a caller-supplied
       URL without allowlist or IP-range validation (SSRF risk). Validate scheme,
       hostname, and resolved IP addresses before fetching remote content.
-    pattern-either:
-      - pattern: requests.get($URL, ...)
-      - pattern: requests.post($URL, ...)
-      - pattern: httpx.get($URL, ...)
-      - pattern: await $CLIENT.get($URL, ...)
-    pattern-not: requests.get("...", ...)
-    pattern-not: httpx.get("...", ...)
+    patterns:
+      - pattern-either:
+          - pattern: requests.get($URL, ...)
+          - pattern: requests.post($URL, ...)
+          - pattern: httpx.get($URL, ...)
+          - pattern: await $CLIENT.get($URL, ...)
+      - pattern-not: requests.get("...", ...)
+      - pattern-not: requests.post("...", ...)
+      - pattern-not: httpx.get("...", ...)
     metadata:
       title: "Potential SSRF via Unvalidated Outbound URL Fetch"
       category: ssrf

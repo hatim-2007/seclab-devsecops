@@ -201,9 +201,20 @@ def run_semgrep(
         return _run_fallback_yaml_rules(target, active_rules_dir, excludes)
 
     try:
+        parsed_raw = json.loads(proc.stdout)
         findings = parse_semgrep_json(proc.stdout, target)
     except json.JSONDecodeError:
         return _run_fallback_yaml_rules(target, active_rules_dir, excludes)
+
+    semgrep_errors = parsed_raw.get("errors", []) if isinstance(parsed_raw, dict) else []
+    if semgrep_errors and not findings:
+        first_err = semgrep_errors[0].get("message", "Semgrep reported rule errors.")
+        return [], ScannerStatus(
+            name="Semgrep / AI-MCP Rules",
+            status="error",
+            findings_count=0,
+            message=f"Semgrep error: {first_err}",
+        )
 
     return findings, ScannerStatus(
         name="Semgrep / AI-MCP Rules",
