@@ -1,7 +1,7 @@
 # SecLab-DevSecOps
 
 [![CI](https://github.com/hatim-2007/seclab-devsecops/actions/workflows/seclab-devsecops.yml/badge.svg)](https://github.com/hatim-2007/seclab-devsecops/actions/workflows/seclab-devsecops.yml)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Compliance: OWASP + Saudi NCA ECC](https://img.shields.io/badge/Compliance-OWASP%20%2B%20NCA%20ECC-0ea5e9.svg)](#compliance-mapping-owasp--saudi-nca-ecc)
 
@@ -65,7 +65,10 @@ pip install -e ".[dev,semgrep]"
 ## Quick Start (CLI)
 
 ```bash
-# Scan any local repository and generate Markdown + interactive HTML reports
+# Install in editable mode
+pip install -e .
+
+# Scan any local repository and generate Markdown + interactive HTML + JSON reports
 seclab-devsecops scan ./examples/vulnerable_sample_app --output-dir ./seclab-reports --json
 
 # Enforce a CI/CD quality gate (exit code 2 if HIGH or CRITICAL findings exist)
@@ -73,6 +76,22 @@ seclab-devsecops scan ./src --fail-on HIGH
 
 # List bundled AI/MCP/FastAPI Semgrep defensive rules
 seclab-devsecops rules
+```
+
+### Sample CLI Output (`examples/vulnerable_sample_app`)
+
+```text
+================================================================
+SecLab-DevSecOps v1.0.0 — Scan Complete
+Target   : examples/vulnerable_sample_app
+Findings : 31 (CRITICAL=0, HIGH=23, MEDIUM=6, LOW=2, INFO=0)
+  - Semgrep / AI-MCP Rules: [fallback] 9 finding(s) — evaluated 9 bundled AI/MCP/FastAPI YAML rules.
+  - Bandit (SAST): [completed] 7 finding(s) — Excluded 11 non-production paths.
+  - pip-audit (SCA): [completed] 14 finding(s) — Audited 1 dependency manifest(s).
+  - Secrets Scanner: [completed] 1 finding(s) — Scanned 3 files with automatic value redaction.
+Markdown : seclab-reports/demo/seclab-report.md
+HTML     : seclab-reports/demo/seclab-report.html
+================================================================
 ```
 
 ### CLI Options
